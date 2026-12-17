@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>DraveForms</title>
+<link rel="stylesheet" href="pdf_viewer.css">
+<style>
+  :root{ --bg:#0e0e11; --panel:#16161b; --panel2:#1d1d24; --line:#2b2b34; --line2:#464754; --txt:#f1f2f5; --mute:#c9ccd6; --accent:#8bb8e6; --on:#08131f; --ok:#5fd38a; --bad:#ff7b72; --warn:#f0b54a; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--txt);font:17px/1.45 'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+  button,input,select{font:inherit;color:inherit}
+  .kop{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .kop img{width:36px;height:36px;border-radius:9px}
+  .kop h1{font-size:21px;margin:0}
+  .kop .ver{color:var(--mute);font-size:13px}
+  .sp{flex:1}
+  .btn{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:7px 13px;cursor:pointer;font-size:15.5px;white-space:nowrap}
+  .btn:hover:not(:disabled){border-color:var(--accent)}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn.hoofd{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+  .btn.on{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+  .balk{display:flex;align-items:center;gap:8px;padding:7px 14px;background:#121216;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .groep{display:flex;align-items:center;gap:6px;padding-right:10px;margin-right:2px;border-right:1px solid var(--line)}
+  .groep:last-child{border-right:none}
+  .balk input[type=number]{width:64px;background:#0b0b0e;border:1px solid var(--line2);border-radius:8px;padding:6px 6px;text-align:center}
+  .balk .lbl{color:var(--mute);font-size:15px}
+  .opties{display:none;align-items:center;gap:8px}
+  .opties.on{display:flex}
+  .kleur{width:30px;height:30px;border-radius:8px;border:2px solid var(--line2);cursor:pointer}
+  .kleur.on{border-color:#fff;outline:2px solid var(--accent)}
+  .melding{display:none;padding:8px 16px;background:#3a2c10;color:#ffd98a;border-bottom:1px solid #6b5220;font-size:16px}
+  .melding.on{display:block}
+  #wrap{flex:1;position:relative;min-height:0}
+  #viewerContainer{position:absolute;inset:0;overflow:auto;background:#2a2a31}
+  #viewer .page{box-shadow:0 2px 14px rgba(0,0,0,.5);margin:14px auto;border:none}
+  .welkom{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--mute);font-size:20px;text-align:center;padding:20px}
+  .welkom img{width:110px;height:110px;opacity:.9}
+  .welkom .btn{font-size:19px;padding:12px 24px}
+  .voet{display:flex;gap:12px;align-items:center;padding:6px 16px;background:var(--panel);border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+  .voet a{color:var(--accent);cursor:pointer}
+  .zoom button{background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:2px 10px;cursor:pointer}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:99}
+  .modal.on{display:flex}
+  .sheet{background:var(--panel);border:1px solid var(--line2);border-radius:14px;max-width:680px;width:92%;max-height:86vh;overflow:auto;padding:18px 22px}
+  .sheet h2{margin:0 0 10px}
+  .sheet code{background:#0b0b0e;border:1px solid var(--line2);border-radius:6px;padding:1px 6px}
+  .sheet label{display:flex;gap:10px;align-items:center;margin:8px 0}
+  .sheet select{background:#0b0b0e;border:1px solid var(--line2);border-radius:9px;padding:7px 10px}
+  .sheet .knoppen{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+  .toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:var(--accent);color:var(--on);font-weight:700;padding:10px 18px;border-radius:10px;display:none;z-index:100}
+  /* Engelstalige 'Alt text'-knop van pdf.js verbergen */
+  .editToolbar .altText,.editToolbar .divider{display:none!important}
+  /* invulvelden duidelijker */
+  .annotationLayer .textWidgetAnnotation :is(input,textarea),.annotationLayer .choiceWidgetAnnotation select,.annotationLayer .buttonWidgetAnnotation:is(.checkBox,.radioButton) input{background-image:none;background-color:rgba(139,184,230,.18)}
+  .annotationLayer .textWidgetAnnotation :is(input,textarea):focus,.annotationLayer .choiceWidgetAnnotation select:focus{outline:2px solid #2f6db3;background-color:rgba(255,255,255,.95)}
+</style>
+</head>
+<body>
+<div class="kop">
+  <img id="logo" alt=""><h1>DraveForms</h1><span class="ver" id="ver"></span>
+  <span class="sp"></span>
+  <button class="btn" id="bOpen" data-t="open"></button>
+  <button class="btn hoofd" id="bSave" data-t="save" disabled></button>
+  <button class="btn" id="bSaveAs" data-t="saveas" disabled></button>
+  <button class="btn" id="bSet" data-t="settings"></button>
+  <button class="btn" id="bGids" data-t="guide"></button>
+  <button class="btn" id="bOver" data-t="about"></button>
+</div>
+<div class="balk" id="balk">
+  <div class="groep"><button class="btn" id="pPrev">&#9650;</button><input type="number" id="pNr" min="1" value="1"><span class="lbl" id="pTot">/ 0</span><button class="btn" id="pNext">&#9660;</button></div>
+  <div class="groep"><button class="btn" id="zUit">&minus;</button><span class="lbl" id="zPct" style="min-width:52px;text-align:center">100%</span><button class="btn" id="zIn">+</button><button class="btn" id="zPas" data-t="fit"></button></div>
+  <div class="groep">
+    <button class="btn on" data-mode="0" data-t="mFill"></button>
+    <button class="btn" data-mode="3" data-t="mText"></button>
+    <button class="btn" data-mode="9" data-t="mHigh"></button>
+    <button class="btn" data-mode="15" data-t="mInk"></button>
+    <button class="btn" data-mode="13" data-t="mImg"></button>
+  </div>
+  <div class="opties" id="optTekst"><span class="lbl" data-t="size"></span><button class="btn" id="tMin">A&minus;</button><input type="number" id="tSize" min="6" max="96" value="16"><button class="btn" id="tPlus">A+</button><span class="lbl" data-t="color"></span><span id="tKleur"></span></div>
+  <div class="opties" id="optInk"><span class="lbl" data-t="thick"></span><input type="number" id="iDik" min="1" max="20" value="3"><span class="lbl" data-t="color"></span><span id="iKleur"></span></div>
+  <div class="opties" id="optHigh"><span class="lbl" data-t="color"></span><span id="hKleur"></span></div>
+</div>
+<div class="melding" id="xfa"></div>
+<div id="wrap">
+  <div id="viewerContainer"><div id="viewer" class="pdfViewer"></div></div>
+  <div class="welkom" id="welkom"><img id="logo2" alt=""><div data-t="welcome"></div><button class="btn hoofd" id="bOpen2" data-t="open"></button></div>
+</div>
+<div class="voet"><span id="info"></span><span class="sp"></span><span id="naam"></span><span class="zoom"><button id="aMin">A&minus;</button> <button id="aPlus">A+</button></span><a id="don" data-t="donate"></a></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="beeldKies" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/svg+xml" style="display:none">
+
+<script type="module">
+const cfg = window.__dfCfg || {version:'1.0.0', sysnl:true};
+const $ = id => document.getElementById(id);
+const send = (cmd, extra) => { try { window.ipc.postMessage(JSON.stringify(Object.assign({cmd}, extra||{}))); } catch(_) {} };
+let EN = cfg.lang==='en' ? true : cfg.lang==='nl' ? false : !cfg.sysnl;
+const TX = {
+  open:['Openen','Open'], save:['Opslaan','Save'], saveas:['Opslaan als\u2026','Save as\u2026'], settings:['Instellingen','Settings'], guide:['Snelgids','Quick guide'], about:['Over','About'],
+  fit:['Passend','Fit'], mFill:['\u270E Invullen','\u270E Fill in'], mText:['T Tekst','T Text'], mHigh:['\u{1F58D} Markeren','\u{1F58D} Highlight'], mInk:['\u270D Tekenen','\u270D Draw'], mImg:['\u{1F5BC} Afbeelding','\u{1F5BC} Image'],
+  size:['Grootte','Size'], color:['Kleur','Colour'], thick:['Dikte','Thickness'], donate:['Donatie','Donate'], close:['Sluiten','Close'],
+  welcome:['Open een PDF om te beginnen. Invulvelden zijn lichtblauw.','Open a PDF to start. Form fields are light blue.'],
+  fields:['invulvelden','form fields'], nofields:['geen invulvelden','no form fields'], pages:["pagina's",'pages'],
+  xfa:['\u26A0 Dit is een XFA-formulier (Adobe). DraveForms vult de gewone velden in; sommige dynamische onderdelen kunnen anders werken.','\u26A0 This is an XFA form (Adobe). DraveForms fills the regular fields; some dynamic parts may work differently.'],
+  saved:['Het bestand is opgeslagen.','The file has been saved.'], inMap:['in de map:','in the folder:'], showMap:['\u{1F4C2} Map openen','\u{1F4C2} Open folder'], unsaved:['Niet-opgeslagen wijzigingen','Unsaved changes'], askSave:['Wil je de wijzigingen opslaan?','Do you want to save your changes?'],
+  dosave:['Opslaan','Save'], nosave:['Niet opslaan','Don\u2019t save'], cancel:['Annuleren','Cancel'], openErr:['Deze PDF kan niet worden geopend.','This PDF cannot be opened.'],
+  hText:['Klik op de pagina om tekst te plaatsen. Slepen = verschuiven, dubbelklik = bewerken, Delete = weg.','Click on the page to place text. Drag = move, double-click = edit, Delete = remove.'],
+  hHigh:['Selecteer tekst om te markeren, of trek een lijn met de muis.','Select text to highlight, or draw a line with the mouse.'],
+  hInk:['Teken met de muis op de pagina (bijvoorbeeld een paraaf).','Draw on the page with the mouse (for example initials).'],
+  hImg:['De afbeelding staat midden op de pagina. Slepen = verschuiven, hoekjes = groter of kleiner, Delete = weg.','The image is in the middle of the page. Drag = move, corners = resize, Delete = remove.'],
+  hFill:['Klik in een lichtblauw vak om het in te vullen.','Click a light-blue box to fill it in.'],
+  busy:['Bezig met opslaan\u2026','Saving\u2026'], lang:['Taal:','Language:'], auto:['Automatisch (Windows)','Automatic (Windows)'], dutch:['Nederlands','Dutch'], english:['Engels','English'],
+  upd:['Zoek bij het starten naar een nieuwe versie','Check for a new version at start-up'], updNew:['Nieuwe versie beschikbaar','New version available'], updDl:['Downloaden','Download'], updNever:['Niet meer vragen','Don\u2019t ask again'], later:['Later','Later'],
+};
+const T = k => TX[k] ? TX[k][EN?1:0] : k;
+const KLEUREN = ['#000000','#1f5fbf','#c62828','#2e7d32','#6a1b9a','#e65100'];
+const HKLEUREN = ['#ffff98','#53ffbc','#80ebff','#ff4f5f','#ffcbe6'];
+
+globalThis.pdfjsLib = await import('./pdf.min.mjs');
+const pdfjsLib = globalThis.pdfjsLib;
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', location.href).href;
+try{ // werker via een blob starten: werkt ook als WebView2 werker-verzoeken niet doorgeeft
+  const wtxt = await (await fetch('./pdf.worker.min.mjs')).text();
+  pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(URL.createObjectURL(new Blob([wtxt],{type:'text/javascript'})), {type:'module'});
+}catch(e){ console.warn('werker', e); }
+const { PDFViewer, EventBus, PDFLinkService, PDFScriptingManager } = await import('./pdf_viewer.mjs');
+const P = pdfjsLib.AnnotationEditorParamsType;
+
+const eventBus = new EventBus();
+const linkService = new PDFLinkService({ eventBus, externalLinkTarget: 2 });
+const scripting = new PDFScriptingManager({ eventBus, sandboxBundleSrc: './pdf.sandbox.min.mjs' });
+const viewer = new PDFViewer({ container: $('viewerContainer'), viewer: $('viewer'), eventBus, linkService, scriptingManager: scripting,
+  annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS, annotationEditorMode: pdfjsLib.AnnotationEditorType.NONE, textLayerMode: 1, enableHighlightFloatingButton: false });
+linkService.setViewer(viewer); scripting.setViewer(viewer);
+
+let DOC = null, DIRTY = false, MODE = 0, LOADTASK = null;
+let TSIZE = +cfg.tsize || 16, TKLEUR = cfg.tkleur || '#000000', IKLEUR = cfg.ikleur || '#1f5fbf', IDIK = +cfg.idik || 3, HKLEUR = cfg.hkleur || '#ffff98';
+
+function toast(m, ms){ const t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none', ms||2600); }
+function zetDirty(d){ DIRTY=d; document.title='DraveForms'+(NAAM?' \u2014 '+NAAM:'')+(d?' *':''); }
+let NAAM='';
+
+eventBus.on('pagesinit', ()=>{ viewer.currentScaleValue = cfg.fitstart===false ? '1' : 'page-width'; });
+eventBus.on('pagechanging', e=>{ $('pNr').value=e.pageNumber; });
+eventBus.on('scalechanging', e=>{ $('zPct').textContent=Math.round(e.scale*100)+'%'; });
+eventBus.on('annotationeditormodechanged', e=>{ MODE=e.mode; tekenModus(); });
+
+async function laad(naam){
+  try{
+    if(DOC){ try{ await viewer.setDocument(null); }catch(_){} try{ await DOC.destroy(); }catch(_){} DOC=null; }
+    LOADTASK = pdfjsLib.getDocument({ data: new Uint8Array(await (await fetch('./doc?t='+Date.now())).arrayBuffer()), standardFontDataUrl: new URL('./standard_fonts/', location.href).href, useWorkerFetch: false, isEvalSupported: false });
+    DOC = await LOADTASK.promise;
+    viewer.setDocument(DOC); linkService.setDocument(DOC, null);
+    NAAM = naam||''; $('naam').textContent=NAAM; zetDirty(false);
+    $('welkom').style.display='none'; $('bSave').disabled=false; $('bSaveAs').disabled=false;
+    $('pTot').textContent='/ '+DOC.numPages; $('pNr').max=DOC.numPages; $('pNr').value=1;
+    DOC.annotationStorage.onSetModified = ()=>zetDirty(true);
+    DOC.annotationStorage.onResetModified = ()=>zetDirty(false);
+    let n=0; try{ const fo=await DOC.getFieldObjects(); n=fo?Object.keys(fo).length:0; }catch(_){}
+    $('info').textContent = DOC.numPages+' '+T('pages')+' \u00b7 '+(n? n+' '+T('fields') : T('nofields'));
+    let xfa=false; try{ const md=await DOC.getMetadata(); xfa=!!(md&&md.info&&md.info.IsXFAPresent); }catch(_){}
+    $('xfa').textContent=T('xfa'); $('xfa').classList.toggle('on', xfa);
+    zetModus(0);
+  }catch(e){ console.error(e); toast(T('openErr')+' ('+(e&&e.message||e)+')', 5000); }
+}
+async function bewaar(als, stoppen){
+  if(!DOC) return;
+  toast(T('busy'), 20000);
+  try{
+    viewer.annotationEditorMode = {mode: 0}; // lopende tekstbewerking afronden
+    await new Promise(r=>setTimeout(r,60));
+    const data = await DOC.saveDocument();
+    const r = await fetch('./save', { method:'POST', body:data });
+    if(!r.ok) throw new Error('save '+r.status);
+    send('save', {as:!!als, quit:!!stoppen});
+  }catch(e){ console.error(e); toast('Fout: '+(e&&e.message||e), 6000); }
+  zetModus(MODE);
+}
+
+/* ---------- gereedschap ---------- */
+function zetModus(m){
+  if(!DOC){ m=0; }
+  MODE=m;
+  try{ viewer.annotationEditorMode = {mode: m}; }catch(e){ console.error(e); }
+  if(m===3) viewer.annotationEditorParams={type:P.FREETEXT_SIZE,value:TSIZE}, viewer.annotationEditorParams={type:P.FREETEXT_COLOR,value:TKLEUR};
+  if(m===15) viewer.annotationEditorParams={type:P.INK_THICKNESS,value:IDIK}, viewer.annotationEditorParams={type:P.INK_COLOR,value:IKLEUR};
+  if(m===9) viewer.annotationEditorParams={type:P.HIGHLIGHT_DEFAULT_COLOR,value:HKLEUR};
+  tekenModus();
+  toast(T({0:'hFill',3:'hText',9:'hHigh',15:'hInk',13:'hImg'}[m]||'hFill'), 3200);
+}
+function tekenModus(){
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on', +b.dataset.mode===MODE));
+  $('optTekst').classList.toggle('on', MODE===3); $('optInk').classList.toggle('on', MODE===15); $('optHigh').classList.toggle('on', MODE===9);
+}
+function kleurRij(el, lijst, huidig, zet){
+  el.innerHTML=''; el.style.display='flex'; el.style.gap='6px';
+  lijst.forEach(k=>{ const s=document.createElement('span'); s.className='kleur'+(k===huidig?' on':''); s.style.background=k; s.title=k; s.onclick=()=>{ zet(k); kleurRij(el,lijst,k,zet); }; el.appendChild(s); });
+}
+function zetTsize(v){ TSIZE=Math.max(6,Math.min(96,Math.round(v)||16)); $('tSize').value=TSIZE; viewer.annotationEditorParams={type:P.FREETEXT_SIZE,value:TSIZE}; send('cfg',{key:'tsize',value:TSIZE}); }
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ b.blur(); if(+b.dataset.mode===13){ if(DOC){ $('beeldKies').value=''; $('beeldKies').click(); } return; } zetModus(+b.dataset.mode); });
+// afbeelding: zelf kiezen en als "plakken" aan pdf.js geven (komt midden op de huidige pagina)
+$('beeldKies').onchange=()=>{
+  const f=$('beeldKies').files&&$('beeldKies').files[0]; if(!f||!DOC) return;
+  zetModus(13);
+  setTimeout(()=>{ try{ const dt=new DataTransfer(); dt.items.add(f); document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true})); }catch(e){ console.error(e); toast('Afbeelding: '+e.message,5000); } },150);
+};
+$('tSize').value=TSIZE; $('tSize').onchange=()=>zetTsize(+$('tSize').value);
+$('tMin').onclick=()=>zetTsize(TSIZE-2); $('tPlus').onclick=()=>zetTsize(TSIZE+2);
+$('iDik').value=IDIK; $('iDik').onchange=()=>{ IDIK=Math.max(1,Math.min(20,+$('iDik').value||3)); viewer.annotationEditorParams={type:P.INK_THICKNESS,value:IDIK}; send('cfg',{key:'idik',value:IDIK}); };
+kleurRij($('tKleur'), KLEUREN, TKLEUR, k=>{ TKLEUR=k; viewer.annotationEditorParams={type:P.FREETEXT_COLOR,value:k}; send('cfg',{key:'tkleur',value:k}); });
+kleurRij($('iKleur'), KLEUREN, IKLEUR, k=>{ IKLEUR=k; viewer.annotationEditorParams={type:P.INK_COLOR,value:k}; send('cfg',{key:'ikleur',value:k}); });
+kleurRij($('hKleur'), HKLEUREN, HKLEUR, k=>{ HKLEUR=k; viewer.annotationEditorParams={type:P.HIGHLIGHT_DEFAULT_COLOR,value:k}; send('cfg',{key:'hkleur',value:k}); });
+
+/* ---------- navigatie + zoom ---------- */
+$('pPrev').onclick=()=>{ if(DOC) viewer.currentPageNumber=Math.max(1,viewer.currentPageNumber-1); };
+$('pNext').onclick=()=>{ if(DOC) viewer.currentPageNumber=Math.min(DOC.numPages,viewer.currentPageNumber+1); };
+$('pNr').onchange=()=>{ if(DOC) viewer.currentPageNumber=Math.max(1,Math.min(DOC.numPages,+$('pNr').value||1)); };
+$('zIn').onclick=()=>{ if(DOC) viewer.currentScale=Math.min(4,viewer.currentScale*1.15); };
+$('zUit').onclick=()=>{ if(DOC) viewer.currentScale=Math.max(0.3,viewer.currentScale/1.15); };
+$('zPas').onclick=()=>{ if(DOC) viewer.currentScaleValue='page-width'; };
+$('viewerContainer').addEventListener('wheel', e=>{ if(e.ctrlKey && DOC){ e.preventDefault(); viewer.currentScale=Math.max(0.3,Math.min(4,viewer.currentScale*(e.deltaY<0?1.1:1/1.1))); } }, {passive:false});
+
+/* ---------- bestand ---------- */
+function eerstVragen(daarna){
+  if(!DIRTY){ daarna(); return; }
+  vraag(T('unsaved'), T('askSave'), [[T('cancel'),null],[T('nosave'),daarna],[T('dosave'),async()=>{ WACHT=daarna; await bewaar(false); },1]]);
+}
+let WACHT=null;
+$('bOpen').onclick=()=>eerstVragen(()=>send('open'));
+$('bOpen2').onclick=()=>send('open');
+$('bSave').onclick=()=>bewaar(false);
+$('bSaveAs').onclick=()=>bewaar(true);
+
+/* ---------- modals ---------- */
+function modal(h){ $('sheet').innerHTML=h; $('modal').classList.add('on'); }
+function sluit(){ $('modal').classList.remove('on'); }
+window.sluit=sluit;
+$('modal').addEventListener('mousedown',e=>{ if(e.target.id==='modal') sluit(); });
+function vraag(titel, tekst, knoppen){
+  modal(`<h2>${titel}</h2><p>${tekst}</p><div class="knoppen">`+knoppen.map((k,i)=>`<button class="btn${k[2]?' hoofd':''}" data-i="${i}">${k[0]}</button>`).join('')+'</div>');
+  $('sheet').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ sluit(); const f=knoppen[+b.dataset.i][1]; if(f) f(); });
+}
+
+/* ---------- vanuit Rust ---------- */
+window.DF = {
+  laad, toast,
+  saved(naam,map){ NAAM=naam||NAAM; $('naam').textContent=NAAM; try{ DOC.annotationStorage.resetModified(); }catch(_){} zetDirty(false);
+    const e=x=>String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    $('toast').style.display='none'; vraag('\u2714 '+T('saved'), `<b style="font-size:19px">${e(NAAM)}</b><br><span style="color:var(--mute)">${T('inMap')}</span><br><code style="font-size:15px;word-break:break-all">${e(map)}</code>`, [[T('showMap'),()=>send('show_file')],[T('close'),null,1]]);
+    if(WACHT){ const f=WACHT; WACHT=null; f(); } },
+  saveFailed(){ $('toast').style.display='none'; WACHT=null; },
+  vraagSluiten(){ if(!DIRTY){ send('quit'); return; } vraag(T('unsaved'), T('askSave'), [[T('cancel'),null],[T('nosave'),()=>send('quit')],[T('dosave'),()=>bewaar(false,true),1]]); },
+};
+
+/* ---------- teksten, knoppen ---------- */
+function verf(){
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
+  document.documentElement.lang=EN?'en':'nl'; if(DOC) $('xfa').textContent=T('xfa');
+}
+$('logo').src=cfg.logo||''; $('logo2').src=cfg.logo||''; $('ver').textContent='v'+(cfg.version||'');
+let AZ=+cfg.zoom||1;
+$('aMin').onclick=()=>{ AZ=Math.max(0.8,Math.round((AZ-0.1)*10)/10); send('zoom',{f:AZ}); };
+$('aPlus').onclick=()=>{ AZ=Math.min(2.2,Math.round((AZ+0.1)*10)/10); send('zoom',{f:AZ}); };
+$('don').onclick=()=>send('open_url',{url:'https://paypal.me/roger076'});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && $('modal').classList.contains('on')){ sluit(); return; }
+  if(e.key==='F1'){ e.preventDefault(); $('bGids').onclick(); return; }
+  if(!e.ctrlKey) return; const k=e.key.toLowerCase();
+  if(k==='s'){ e.preventDefault(); bewaar(e.shiftKey); }
+  else if(k==='o'){ e.preventDefault(); $('bOpen').onclick(); }
+});
+$('bSet').onclick=()=>{
+  modal(`<h2>${T('settings')}</h2><label>${T('lang')} <select id="sLang"><option value="">${T('auto')}</option><option value="nl">${T('dutch')}</option><option value="en">${T('english')}</option></select></label>
+    <label><input type="checkbox" id="sUpd"> ${T('upd')}</label><div class="knoppen"><button class="btn hoofd" onclick="sluit()">${T('close')}</button></div>`);
+  $('sLang').value=cfg.lang||''; $('sUpd').checked=cfg.update_auto!==false;
+  $('sLang').onchange=()=>{ cfg.lang=$('sLang').value; send('cfg',{key:'lang',value:cfg.lang}); EN=cfg.lang==='en'?true:cfg.lang==='nl'?false:!cfg.sysnl; verf(); $('bSet').onclick(); };
+  $('sUpd').onchange=()=>{ cfg.update_auto=$('sUpd').checked; send('cfg',{key:'update_auto',value:cfg.update_auto}); };
+};
+const GIDS={
+nl:`<h2>DraveForms \u2014 Snelgids</h2><p>DraveForms opent PDF\u2019s en laat je <b>formulieren invullen</b>: tekstvakken, keuzelijsten, vinkjes en rondjes. Ook formulieren die normaal alleen in Adobe werken.</p>
+<h3>Invullen</h3><ul><li>Klik op <b>Openen</b> en kies een PDF.</li><li>Kies <b>\u270E Invullen</b> en klik in een <b>lichtblauw</b> vak.</li><li><b>Opslaan</b> (<code>Ctrl+S</code>) bewaart op dezelfde plek als waar je de PDF opende. <b>Opslaan als</b> (<code>Ctrl+Shift+S</code>) laat je zelf een plek kiezen en onthoudt die map (bijvoorbeeld je bureaublad).</li><li>Na het opslaan zie je waar het bestand staat, met een knop <b>Map openen</b>.</li></ul>
+<h3>Toevoegen</h3><ul><li><b>T Tekst</b>: klik op de pagina en typ. Kies grootte en kleur in de balk. Slepen = verschuiven, dubbelklik = bewerken, <code>Delete</code> = weg.</li><li><b>\u{1F58D} Markeren</b>: selecteer tekst, of trek een lijn.</li><li><b>\u270D Tekenen</b>: teken met de muis, bijvoorbeeld een paraaf.</li><li><b>\u{1F5BC} Afbeelding</b>: kies een plaatje. Het komt midden op de pagina; sleep het naar de goede plek en maak het groter of kleiner met de hoekjes.</li></ul>
+<h3>Bekijken</h3><ul><li>Alle pagina\u2019s staan onder elkaar: gewoon scrollen.</li><li><b>\u2212 / +</b> of <code>Ctrl</code> + muiswiel = zoomen. <b>Passend</b> = paginabreedte.</li><li><b>A\u2212 / A+</b> rechtsonder = de knoppen en teksten van DraveForms zelf groter.</li></ul>
+<p>Alles wat je invult of toevoegt, staat na opslaan in de PDF zelf, dus ook zichtbaar in andere PDF-lezers. Vragen? service@dravenlock.nl</p>`,
+en:`<h2>DraveForms \u2014 Quick guide</h2><p>DraveForms opens PDFs and lets you <b>fill in forms</b>: text boxes, drop-downs, check boxes and radio buttons. Also forms that normally only work in Adobe.</p>
+<h3>Filling in</h3><ul><li>Click <b>Open</b> and pick a PDF.</li><li>Choose <b>\u270E Fill in</b> and click a <b>light-blue</b> box.</li><li><b>Save</b> (<code>Ctrl+S</code>) stores it where you opened the PDF. <b>Save as</b> (<code>Ctrl+Shift+S</code>) lets you pick a place and remembers that folder (e.g. your desktop).</li><li>After saving you see where the file is, with an <b>Open folder</b> button.</li></ul>
+<h3>Adding</h3><ul><li><b>T Text</b>: click on the page and type. Pick size and colour in the bar. Drag = move, double-click = edit, <code>Delete</code> = remove.</li><li><b>\u{1F58D} Highlight</b>: select text, or draw a line.</li><li><b>\u270D Draw</b>: draw with the mouse, e.g. initials.</li><li><b>\u{1F5BC} Image</b>: pick a picture. It appears in the middle of the page; drag it into place and resize it with the corners.</li></ul>
+<h3>Viewing</h3><ul><li>All pages are below each other: just scroll.</li><li><b>\u2212 / +</b> or <code>Ctrl</code> + mouse wheel = zoom. <b>Fit</b> = page width.</li><li><b>A\u2212 / A+</b> bottom right = DraveForms\u2019 own buttons and text larger.</li></ul>
+<p>Everything you fill in or add is stored in the PDF itself after saving, so it also shows in other PDF readers. Questions? service@dravenlock.nl</p>`};
+$('bGids').onclick=()=>modal(GIDS[EN?'en':'nl']+`<div class="knoppen"><button class="btn hoofd" onclick="sluit()">${T('close')}</button></div>`);
+$('bOver').onclick=()=>{ modal(`<h2>DraveForms ${cfg.version||''}</h2><p>${EN?'PDF reader that fills in forms, also ones made for Adobe.':'PDF-lezer die formulieren invult, ook die voor Adobe gemaakt zijn.'}</p><p>${EN?'Made by':'Gemaakt door'} <b>Roger &amp; Claudio</b> \u2014 Dravenlock</p><p>${EN?'PDF engine':'PDF-motor'}: pdf.js (Mozilla, Apache-2.0)</p><p>Contact: service@dravenlock.nl<br>${EN?'Free to use. A donation is very welcome:':'Gratis te gebruiken. Een donatie is van harte welkom:'} <a style="color:var(--accent);cursor:pointer" id="oDon">paypal.me/roger076</a></p><div class="knoppen"><button class="btn" id="oSite">dravenlock.nl</button><button class="btn hoofd" onclick="sluit()">${T('close')}</button></div>`);
+  $('oDon').onclick=()=>send('open_url',{url:'https://paypal.me/roger076'}); $('oSite').onclick=()=>send('open_url',{url:'https://dravenlock.nl'}); };
+function newer(a,b){ const x=a.split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ if((x[i]||0)>(y[i]||0)) return true; if((x[i]||0)<(y[i]||0)) return false; } return false; }
+setTimeout(()=>{ if(cfg.update_auto===false) return; fetch('https://api.github.com/repos/mbrv4ever/DraveForms/releases/latest').then(r=>r.ok?r.json():null).then(d=>{ const tag=d&&(d.tag_name||'').replace(/^[vV]/,''); if(tag&&newer(tag,cfg.version)){
+  modal(`<h2>${T('updNew')}</h2><p>DraveForms <b>${tag}</b> (${EN?'you have':'jij hebt'} ${cfg.version})</p><div class="knoppen"><button class="btn" id="uN">${T('updNever')}</button><button class="btn" onclick="sluit()">${T('later')}</button><button class="btn hoofd" id="uD">${T('updDl')}</button></div>`);
+  $('uD').onclick=()=>{ send('open_url',{url:d.html_url||'https://github.com/mbrv4ever/DraveForms/releases/latest'}); sluit(); }; $('uN').onclick=()=>{ send('cfg',{key:'update_auto',value:false}); sluit(); }; } }).catch(()=>{}); },4000);
+verf(); tekenModus();
+send('ready');
+</script>
+</body>
+</html>
