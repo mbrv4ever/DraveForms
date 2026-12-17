@@ -4,7 +4,7 @@ Een PDF-lezer die **formulieren invult**: tekstvakken, keuzelijsten, vinkjes en 
 
 ![DraveForms](snelgids/hoofd.png)
 
-*Categorie: Tools en kantoor · versie 1.0 · nu in Rust met pdf.js: 4,3 MB in plaats van 55 MB*
+*Categorie: Tools en kantoor · versie 1.0.1 · nu in Rust met pdf.js: 4,3 MB in plaats van 55 MB*
 
 ## 🎬 Uitlegvideo
 
@@ -14,7 +14,7 @@ Een PDF-lezer die **formulieren invult**: tekstvakken, keuzelijsten, vinkjes en 
 
 ## ⬇️ Downloaden (Windows, niets installeren)
 
-### [👉 Download DraveForms 1.0](https://github.com/mbrv4ever/DraveForms/releases/latest)
+### [👉 Download DraveForms 1.0.1](https://github.com/mbrv4ever/DraveForms/releases/latest)
 
 1. Download het **.zip**-bestand en pak het uit (rechtsklik → **Alles uitpakken...**).
 2. Laat **DraveForms.exe** en **WebView2Loader.dll** samen in de map staan.
@@ -27,6 +27,7 @@ Een PDF-lezer die **formulieren invult**: tekstvakken, keuzelijsten, vinkjes en 
 - **Invullen**: tekstvakken, keuzelijsten (ook met export/weergave-paren), vinkjes en rondjes. Invulvelden zijn lichtblauw.
 - **T Tekst** toevoegen met grootte en kleur; slepen en bewerken.
 - **🖍 Markeren**, **✍ Tekenen** (bijvoorbeeld een paraaf) en **🖼 Afbeelding** plaatsen.
+- **🖨 Afdrukken** met alles wat je invulde en toevoegde.
 - **Opslaan** of **Opslaan als**, met een bevestiging die laat zien waar het bestand staat. Alles staat in de PDF zelf, dus ook zichtbaar in andere lezers.
 - Melding bij Adobe-XFA-formulieren. Alle pagina's onder elkaar, zoomen, Nederlands en Engels. Draagbaar.
 

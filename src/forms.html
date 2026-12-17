@@ -49,6 +49,17 @@
   .sheet select{background:#0b0b0e;border:1px solid var(--line2);border-radius:9px;padding:7px 10px}
   .sheet .knoppen{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
   .toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:var(--accent);color:var(--on);font-weight:700;padding:10px 18px;border-radius:10px;display:none;z-index:100}
+  /* afdrukken: alleen de bladzijden */
+  #printArea{display:none}
+  @media print{
+    @page{margin:0}
+    html,body{height:auto;overflow:visible;background:#fff;display:block}
+    body>*:not(#printArea){display:none!important}
+    #printArea{display:block}
+    #printArea{margin:0;padding:0}
+    #printArea img{display:block;width:100%;height:99.5vh;object-fit:contain;margin:0;page-break-after:always;break-after:page}
+    #printArea img:last-child{page-break-after:auto;break-after:auto}
+  }
   /* Engelstalige 'Alt text'-knop van pdf.js verbergen */
   .editToolbar .altText,.editToolbar .divider{display:none!important}
   /* invulvelden duidelijker */
@@ -63,6 +74,7 @@
   <button class="btn" id="bOpen" data-t="open"></button>
   <button class="btn hoofd" id="bSave" data-t="save" disabled></button>
   <button class="btn" id="bSaveAs" data-t="saveas" disabled></button>
+  <button class="btn" id="bPrint" data-t="print" disabled></button>
   <button class="btn" id="bSet" data-t="settings"></button>
   <button class="btn" id="bGids" data-t="guide"></button>
   <button class="btn" id="bOver" data-t="about"></button>
@@ -89,6 +101,7 @@
 <div class="voet"><span id="info"></span><span class="sp"></span><span id="naam"></span><span class="zoom"><button id="aMin">A&minus;</button> <button id="aPlus">A+</button></span><a id="don" data-t="donate"></a></div>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
+<div id="printArea"></div>
 <input type="file" id="beeldKies" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/svg+xml" style="display:none">
 
 <script type="module">
@@ -103,6 +116,7 @@ const TX = {
   welcome:['Open een PDF om te beginnen. Invulvelden zijn lichtblauw.','Open a PDF to start. Form fields are light blue.'],
   fields:['invulvelden','form fields'], nofields:['geen invulvelden','no form fields'], pages:["pagina's",'pages'],
   xfa:['\u26A0 Dit is een XFA-formulier (Adobe). DraveForms vult de gewone velden in; sommige dynamische onderdelen kunnen anders werken.','\u26A0 This is an XFA form (Adobe). DraveForms fills the regular fields; some dynamic parts may work differently.'],
+  print:['\u{1F5A8} Afdrukken','\u{1F5A8} Print'], printBusy:['Bladzijden klaarmaken om af te drukken\u2026','Preparing pages for printing\u2026'],
   saved:['Het bestand is opgeslagen.','The file has been saved.'], inMap:['in de map:','in the folder:'], showMap:['\u{1F4C2} Map openen','\u{1F4C2} Open folder'], unsaved:['Niet-opgeslagen wijzigingen','Unsaved changes'], askSave:['Wil je de wijzigingen opslaan?','Do you want to save your changes?'],
   dosave:['Opslaan','Save'], nosave:['Niet opslaan','Don\u2019t save'], cancel:['Annuleren','Cancel'], openErr:['Deze PDF kan niet worden geopend.','This PDF cannot be opened.'],
   hText:['Klik op de pagina om tekst te plaatsen. Slepen = verschuiven, dubbelklik = bewerken, Delete = weg.','Click on the page to place text. Drag = move, double-click = edit, Delete = remove.'],
@@ -153,7 +167,7 @@ async function laad(naam){
     DOC = await LOADTASK.promise;
     viewer.setDocument(DOC); linkService.setDocument(DOC, null);
     NAAM = naam||''; $('naam').textContent=NAAM; zetDirty(false);
-    $('welkom').style.display='none'; $('bSave').disabled=false; $('bSaveAs').disabled=false;
+    $('welkom').style.display='none'; $('bSave').disabled=false; $('bSaveAs').disabled=false; $('bPrint').disabled=false;
     $('pTot').textContent='/ '+DOC.numPages; $('pNr').max=DOC.numPages; $('pNr').value=1;
     DOC.annotationStorage.onSetModified = ()=>zetDirty(true);
     DOC.annotationStorage.onResetModified = ()=>zetDirty(false);
@@ -231,6 +245,31 @@ $('bOpen').onclick=()=>eerstVragen(()=>send('open'));
 $('bOpen2').onclick=()=>send('open');
 $('bSave').onclick=()=>bewaar(false);
 $('bSaveAs').onclick=()=>bewaar(true);
+/* afdrukken: eerst alles (ingevuld + toegevoegd) in een kopie bewaren, die als plaatjes tekenen, dan het printvenster */
+async function afdrukken(){
+  if(!DOC) return;
+  toast(T('printBusy'), 60000);
+  const pa=$('printArea'); pa.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src)); pa.innerHTML='';
+  let kopie=null;
+  try{
+    viewer.annotationEditorMode = {mode: 0};
+    await new Promise(r=>setTimeout(r,60));
+    const data = await DOC.saveDocument();
+    kopie = await pdfjsLib.getDocument({ data, standardFontDataUrl: new URL('./standard_fonts/', location.href).href, useWorkerFetch:false, isEvalSupported:false }).promise;
+    for(let n=1;n<=kopie.numPages;n++){
+      const pg=await kopie.getPage(n); const vp=pg.getViewport({scale:2.2});
+      const c=document.createElement('canvas'); c.width=Math.floor(vp.width); c.height=Math.floor(vp.height);
+      const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:g, viewport:vp, intent:'print', annotationMode: pdfjsLib.AnnotationMode.ENABLE}).promise;
+      const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+      const img=new Image(); img.src=URL.createObjectURL(blob); await img.decode().catch(()=>{}); pa.appendChild(img);
+    }
+    $('toast').style.display='none';
+    window.print();
+  }catch(e){ console.error(e); toast('Afdrukken: '+(e&&e.message||e), 6000); }
+  finally{ if(kopie){ try{ await kopie.destroy(); }catch(_){} } zetModus(MODE); }
+}
+$('bPrint').onclick=()=>afdrukken();
 
 /* ---------- modals ---------- */
 function modal(h){ $('sheet').innerHTML=h; $('modal').classList.add('on'); }
@@ -269,6 +308,7 @@ document.addEventListener('keydown',e=>{
   if(!e.ctrlKey) return; const k=e.key.toLowerCase();
   if(k==='s'){ e.preventDefault(); bewaar(e.shiftKey); }
   else if(k==='o'){ e.preventDefault(); $('bOpen').onclick(); }
+  else if(k==='p'){ e.preventDefault(); afdrukken(); }
 });
 $('bSet').onclick=()=>{
   modal(`<h2>${T('settings')}</h2><label>${T('lang')} <select id="sLang"><option value="">${T('auto')}</option><option value="nl">${T('dutch')}</option><option value="en">${T('english')}</option></select></label>
@@ -281,11 +321,13 @@ const GIDS={
 nl:`<h2>DraveForms \u2014 Snelgids</h2><p>DraveForms opent PDF\u2019s en laat je <b>formulieren invullen</b>: tekstvakken, keuzelijsten, vinkjes en rondjes. Ook formulieren die normaal alleen in Adobe werken.</p>
 <h3>Invullen</h3><ul><li>Klik op <b>Openen</b> en kies een PDF.</li><li>Kies <b>\u270E Invullen</b> en klik in een <b>lichtblauw</b> vak.</li><li><b>Opslaan</b> (<code>Ctrl+S</code>) bewaart op dezelfde plek als waar je de PDF opende. <b>Opslaan als</b> (<code>Ctrl+Shift+S</code>) laat je zelf een plek kiezen en onthoudt die map (bijvoorbeeld je bureaublad).</li><li>Na het opslaan zie je waar het bestand staat, met een knop <b>Map openen</b>.</li></ul>
 <h3>Toevoegen</h3><ul><li><b>T Tekst</b>: klik op de pagina en typ. Kies grootte en kleur in de balk. Slepen = verschuiven, dubbelklik = bewerken, <code>Delete</code> = weg.</li><li><b>\u{1F58D} Markeren</b>: selecteer tekst, of trek een lijn.</li><li><b>\u270D Tekenen</b>: teken met de muis, bijvoorbeeld een paraaf.</li><li><b>\u{1F5BC} Afbeelding</b>: kies een plaatje. Het komt midden op de pagina; sleep het naar de goede plek en maak het groter of kleiner met de hoekjes.</li></ul>
+<h3>Afdrukken</h3><ul><li><b>\u{1F5A8} Afdrukken</b> (<code>Ctrl+P</code>) drukt de PDF af met alles wat je hebt ingevuld en toegevoegd. In het printvenster kies je de printer en het aantal kopie\u00ebn.</li></ul>
 <h3>Bekijken</h3><ul><li>Alle pagina\u2019s staan onder elkaar: gewoon scrollen.</li><li><b>\u2212 / +</b> of <code>Ctrl</code> + muiswiel = zoomen. <b>Passend</b> = paginabreedte.</li><li><b>A\u2212 / A+</b> rechtsonder = de knoppen en teksten van DraveForms zelf groter.</li></ul>
 <p>Alles wat je invult of toevoegt, staat na opslaan in de PDF zelf, dus ook zichtbaar in andere PDF-lezers. Vragen? service@dravenlock.nl</p>`,
 en:`<h2>DraveForms \u2014 Quick guide</h2><p>DraveForms opens PDFs and lets you <b>fill in forms</b>: text boxes, drop-downs, check boxes and radio buttons. Also forms that normally only work in Adobe.</p>
 <h3>Filling in</h3><ul><li>Click <b>Open</b> and pick a PDF.</li><li>Choose <b>\u270E Fill in</b> and click a <b>light-blue</b> box.</li><li><b>Save</b> (<code>Ctrl+S</code>) stores it where you opened the PDF. <b>Save as</b> (<code>Ctrl+Shift+S</code>) lets you pick a place and remembers that folder (e.g. your desktop).</li><li>After saving you see where the file is, with an <b>Open folder</b> button.</li></ul>
 <h3>Adding</h3><ul><li><b>T Text</b>: click on the page and type. Pick size and colour in the bar. Drag = move, double-click = edit, <code>Delete</code> = remove.</li><li><b>\u{1F58D} Highlight</b>: select text, or draw a line.</li><li><b>\u270D Draw</b>: draw with the mouse, e.g. initials.</li><li><b>\u{1F5BC} Image</b>: pick a picture. It appears in the middle of the page; drag it into place and resize it with the corners.</li></ul>
+<h3>Printing</h3><ul><li><b>\u{1F5A8} Print</b> (<code>Ctrl+P</code>) prints the PDF with everything you filled in and added. In the print window you pick the printer and the number of copies.</li></ul>
 <h3>Viewing</h3><ul><li>All pages are below each other: just scroll.</li><li><b>\u2212 / +</b> or <code>Ctrl</code> + mouse wheel = zoom. <b>Fit</b> = page width.</li><li><b>A\u2212 / A+</b> bottom right = DraveForms\u2019 own buttons and text larger.</li></ul>
 <p>Everything you fill in or add is stored in the PDF itself after saving, so it also shows in other PDF readers. Questions? service@dravenlock.nl</p>`};
 $('bGids').onclick=()=>modal(GIDS[EN?'en':'nl']+`<div class="knoppen"><button class="btn hoofd" onclick="sluit()">${T('close')}</button></div>`);
